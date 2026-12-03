@@ -28,7 +28,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ContactsScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('CONTACTS'), findsOneWidget);
+    expect(find.text('Contacts'), findsOneWidget);
     expect(find.text('Customers'), findsOneWidget);
     expect(find.text('Suppliers'), findsOneWidget);
     expect(

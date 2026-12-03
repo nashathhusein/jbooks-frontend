@@ -8,18 +8,11 @@ import '../screens/login_screen.dart';
 import '../screens/new_category_screen.dart';
 
 /// Menu items available in [AppDrawer].
-enum DrawerItem {
-  chartOfAccounts,
-  productAndServices,
-  contacts,
-}
+enum DrawerItem { chartOfAccounts, productAndServices, contacts }
 
 /// Clean mobile navigation drawer for Jbooks.
 class AppDrawer extends StatelessWidget {
-  const AppDrawer({
-    super.key,
-    this.currentItem = DrawerItem.chartOfAccounts,
-  });
+  const AppDrawer({super.key, this.currentItem = DrawerItem.chartOfAccounts});
 
   final DrawerItem currentItem;
 
@@ -33,9 +26,8 @@ class AppDrawer extends StatelessWidget {
       DrawerItem.contacts => const ContactsScreen(),
     };
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => destination),
-    );
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute<void>(builder: (_) => destination));
   }
 
   void _logout(BuildContext context) {
@@ -188,16 +180,10 @@ class _DrawerMenuTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 10,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              ThreeDMenuIcon(
-                type: iconType,
-                isActive: isSelected,
-              ),
+              ThreeDMenuIcon(type: iconType, isActive: isSelected),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(

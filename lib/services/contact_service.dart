@@ -1,18 +1,13 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/contact_model.dart';
+import 'api_service.dart';
 
-/// Manages persistent Customer and Supplier contacts using [SharedPreferences].
+/// Manages Customer and Supplier contacts via Laravel REST API endpoints.
 class ContactService extends ChangeNotifier {
   ContactService._internal();
 
   static final ContactService instance = ContactService._internal();
-
-  static const String _customersKey = 'jbooks_customers_v1';
-  static const String _suppliersKey = 'jbooks_suppliers_v1';
 
   final List<Contact> _customers = [];
   final List<Contact> _suppliers = [];
@@ -32,14 +27,14 @@ class ContactService extends ChangeNotifier {
     };
   }
 
-  String _storageKeyForRole(ContactRole role) {
+  String _endpointForRole(ContactRole role) {
     return switch (role) {
-      ContactRole.customer => _customersKey,
-      ContactRole.supplier => _suppliersKey,
+      ContactRole.customer => '/customers',
+      ContactRole.supplier => '/suppliers',
     };
   }
 
-  /// Loads persisted Customers and Suppliers once, unless [forceRefresh] is true.
+  /// Loads Customers (`GET /customers`) and Suppliers (`GET /suppliers`).
   Future<void> ensureLoaded({bool forceRefresh = false}) async {
     if (_isLoading) return;
     if (_hasLoaded && !forceRefresh) return;
@@ -49,15 +44,20 @@ class ContactService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final loadedCustomers = _decodeList(
-        prefs.getString(_customersKey),
-        ContactRole.customer,
-      );
-      final loadedSuppliers = _decodeList(
-        prefs.getString(_suppliersKey),
-        ContactRole.supplier,
-      );
+      final results = await Future.wait([
+        ApiService.get('/customers'),
+        ApiService.get('/suppliers'),
+      ]);
+
+      final loadedCustomers = ApiService.extractList(results[0])
+          .map((j) => Contact.fromJson(j, fallbackRole: ContactRole.customer))
+          .where((c) => c.id.isNotEmpty)
+          .toList();
+
+      final loadedSuppliers = ApiService.extractList(results[1])
+          .map((j) => Contact.fromJson(j, fallbackRole: ContactRole.supplier))
+          .where((c) => c.id.isNotEmpty)
+          .toList();
 
       _customers
         ..clear()
@@ -67,34 +67,11 @@ class ContactService extends ChangeNotifier {
         ..addAll(loadedSuppliers);
       _hasLoaded = true;
     } catch (error) {
-      _errorMessage = 'Failed to load contacts. Please try again.';
+      _errorMessage = error.toString().replaceFirst('Exception: ', '');
     } finally {
       _isLoading = false;
       notifyListeners();
     }
-  }
-
-  List<Contact> _decodeList(String? rawJson, ContactRole expectedRole) {
-    if (rawJson == null || rawJson.trim().isEmpty) {
-      return const [];
-    }
-    final decoded = jsonDecode(rawJson);
-    if (decoded is! List) {
-      return const [];
-    }
-    return decoded
-        .whereType<Map<String, dynamic>>()
-        .map(Contact.fromJson)
-        .where((c) => c.id.isNotEmpty && c.role == expectedRole)
-        .toList();
-  }
-
-  Future<void> _persistRole(ContactRole role) async {
-    final prefs = await SharedPreferences.getInstance();
-    final encoded = jsonEncode(
-      _listForRole(role).map((c) => c.toJson()).toList(),
-    );
-    await prefs.setString(_storageKeyForRole(role), encoded);
   }
 
   /// Returns contacts for [role] filtered by [filter], sorted by name.
@@ -103,93 +80,54 @@ class ContactService extends ChangeNotifier {
     required ContactStatusFilter filter,
   }) {
     final source = _listForRole(role);
-    final filtered =
-        source.where((contact) {
-          return switch (filter) {
-            ContactStatusFilter.active => contact.isActive,
-            ContactStatusFilter.inactive => !contact.isActive,
-            ContactStatusFilter.all => true,
-          };
-        }).toList()..sort(
-          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-        );
+    final filtered = source.where((contact) {
+      return switch (filter) {
+        ContactStatusFilter.active => contact.isActive,
+        ContactStatusFilter.inactive => !contact.isActive,
+        ContactStatusFilter.all => true,
+      };
+    }).toList()
+      ..sort(
+        (a, b) =>
+            a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
+      );
 
     return List.unmodifiable(filtered);
   }
 
-  /// Checks for duplicate contacts within the same [role] by email or name+phone.
-  bool isDuplicate({
-    required ContactRole role,
-    required String name,
-    required String phone,
-    required String email,
-    String? excludeId,
-  }) {
-    final normalizedEmail = email.trim().toLowerCase();
-    final normalizedName = name.trim().toLowerCase();
-    final normalizedPhone = phone.trim().toLowerCase();
+  /// Creates a contact via `POST /customers` or `POST /suppliers` and refreshes.
+  Future<Contact> addContact(Contact contact) async {
+    final response = await ApiService.post(
+      _endpointForRole(contact.role),
+      contact.toJson(),
+    );
+    final map = ApiService.extractMap(response);
+    final created = map.isNotEmpty
+        ? Contact.fromJson(map, fallbackRole: contact.role)
+        : contact;
 
-    return _listForRole(role).any((existing) {
-      if (existing.id == excludeId) return false;
-      if (normalizedEmail.isNotEmpty &&
-          existing.email.trim().toLowerCase() == normalizedEmail) {
-        return true;
-      }
-      return existing.name.trim().toLowerCase() == normalizedName &&
-          existing.phone.trim().toLowerCase() == normalizedPhone;
-    });
+    await ensureLoaded(forceRefresh: true);
+    return created;
   }
 
-  /// Adds a new [contact] and persists it to storage.
-  Future<void> addContact(Contact contact) async {
-    _listForRole(contact.role).add(contact);
-    _errorMessage = null;
-    notifyListeners();
-    try {
-      await _persistRole(contact.role);
-    } catch (_) {
-      _errorMessage = 'Contact saved in memory, but failed to persist.';
-      notifyListeners();
-    }
+  /// Updates a contact via `PUT /customers/{id}` or `PUT /suppliers/{id}` and refreshes.
+  Future<Contact> updateContact(Contact updated) async {
+    final response = await ApiService.put(
+      '${_endpointForRole(updated.role)}/${updated.id}',
+      updated.toJson(),
+    );
+    final map = ApiService.extractMap(response);
+    final saved = map.isNotEmpty
+        ? Contact.fromJson(map, fallbackRole: updated.role)
+        : updated;
+
+    await ensureLoaded(forceRefresh: true);
+    return saved;
   }
 
-  /// Updates an existing [contact] and persists the change.
-  Future<void> updateContact(Contact updated) async {
-    final list = _listForRole(updated.role);
-    final index = list.indexWhere((c) => c.id == updated.id);
-    if (index == -1) return;
-
-    list[index] = updated;
-    _errorMessage = null;
-    notifyListeners();
-    try {
-      await _persistRole(updated.role);
-    } catch (_) {
-      _errorMessage = 'Contact updated in memory, but failed to persist.';
-      notifyListeners();
-    }
-  }
-
-  /// Toggles the active/inactive status of [contact].
-  Future<void> toggleStatus(Contact contact) {
-    return updateContact(contact.copyWith(isActive: !contact.isActive));
-  }
-
-  /// Deletes a contact by [id] within [role] and persists the change.
+  /// Deletes a contact via `DELETE /customers/{id}` or `DELETE /suppliers/{id}` and refreshes.
   Future<void> deleteContact(ContactRole role, String id) async {
-    _listForRole(role).removeWhere((c) => c.id == id);
-    _errorMessage = null;
-    notifyListeners();
-    try {
-      await _persistRole(role);
-    } catch (_) {
-      _errorMessage = 'Failed to persist deletion.';
-      notifyListeners();
-    }
-  }
-
-  /// Generates a unique contact ID.
-  String generateId(ContactRole role) {
-    return '${role.name}_${DateTime.now().microsecondsSinceEpoch}';
+    await ApiService.delete('${_endpointForRole(role)}/$id');
+    await ensureLoaded(forceRefresh: true);
   }
 }

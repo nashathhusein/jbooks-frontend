@@ -19,6 +19,33 @@ class ChartOfAccountsScreen extends StatefulWidget {
 class _ChartOfAccountsScreenState extends State<ChartOfAccountsScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _isSeeding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AccountService.instance.fetchAccounts();
+  }
+
+  Future<void> _seedDefaults() async {
+    setState(() => _isSeeding = true);
+    try {
+      await AccountService.instance.seedDefaults();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSeeding = false);
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -98,6 +125,16 @@ class _ChartOfAccountsScreenState extends State<ChartOfAccountsScreen> {
                                   ),
                                   textAlign: TextAlign.center,
                                 ),
+                                if (_searchQuery.isEmpty) ...[
+                                  const SizedBox(height: 16),
+                                  AppButton(
+                                    label: _isSeeding
+                                        ? 'Seeding...'
+                                        : 'Seed Defaults',
+                                    variant: ButtonVariant.secondary,
+                                    onPressed: _isSeeding ? null : _seedDefaults,
+                                  ),
+                                ],
                               ],
                             ),
                           ),

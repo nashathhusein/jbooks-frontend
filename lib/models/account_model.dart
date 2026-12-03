@@ -14,6 +14,48 @@ class Account {
   final String detailType;
   final String accountCode;
   final String accountName;
+
+  static String _normalizeAccountType(String raw) {
+    final lower = raw.trim().toLowerCase();
+    for (final option in kAccountTypeOptions) {
+      if (option.toLowerCase() == lower) {
+        return option;
+      }
+    }
+    return raw.trim();
+  }
+
+  factory Account.fromJson(Map<String, dynamic> json) {
+    final rawType =
+        (json['type'] ?? json['account_type'] ?? json['accountType'] ?? '')
+            .toString();
+
+    return Account(
+      id: (json['id'] ?? '').toString(),
+      accountType: _normalizeAccountType(rawType),
+      detailType: (json['sub_type'] ??
+              json['detail_type'] ??
+              json['detailType'] ??
+              json['subType'] ??
+              '')
+          .toString(),
+      accountCode:
+          (json['code'] ?? json['account_code'] ?? json['accountCode'] ?? '')
+              .toString(),
+      accountName:
+          (json['name'] ?? json['account_name'] ?? json['accountName'] ?? '')
+              .toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'type': accountType.trim().toLowerCase(),
+      'sub_type': detailType.trim(),
+      'code': accountCode.trim(),
+      'name': accountName.trim(),
+    };
+  }
 }
 
 /// Exact dropdown options for Account Type*.

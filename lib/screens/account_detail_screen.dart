@@ -42,14 +42,28 @@ class AccountDetailScreen extends StatelessWidget {
 
     if (confirmed != true || !context.mounted) return;
 
-    AccountService.instance.deleteAccount(account.id);
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Deleted ${account.accountCode} • ${account.accountName}'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    try {
+      await AccountService.instance.deleteAccount(account.id);
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Deleted ${account.accountCode} • ${account.accountName}',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override

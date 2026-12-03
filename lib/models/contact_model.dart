@@ -92,49 +92,72 @@ class Contact {
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
-      'role': role.name,
-      'firstName': firstName,
-      'lastName': lastName,
-      'displayName': displayName,
-      'openingBalance': openingBalance,
-      'companyName': companyName,
+      'name': displayName,
+      'first_name': firstName,
+      'last_name': lastName,
+      'display_name': displayName,
+      'opening_balance': openingBalance,
+      'company_name': companyName,
       'email': email,
       'phone': phone,
       'nic': nic,
-      'passportNo': passportNo,
+      'passport_no': passportNo,
       'address': address,
-      'assignedLocation': assignedLocation,
-      'isActive': isActive,
+      if (assignedLocation != null) 'city': assignedLocation,
+      if (assignedLocation != null) 'assigned_location': assignedLocation,
+      'is_active': isActive,
+      'status': isActive ? 'active' : 'inactive',
     };
   }
 
-  factory Contact.fromJson(Map<String, dynamic> json) {
-    final roleName = json['role'] as String?;
+  factory Contact.fromJson(
+    Map<String, dynamic> json, {
+    ContactRole? fallbackRole,
+  }) {
+    final roleName = json['role']?.toString().toLowerCase();
     final role = roleName == ContactRole.supplier.name
         ? ContactRole.supplier
-        : ContactRole.customer;
+        : (roleName == ContactRole.customer.name
+            ? ContactRole.customer
+            : (fallbackRole ?? ContactRole.customer));
 
-    final rawBalance = json['openingBalance'];
-    final openingBalance = rawBalance is num ? rawBalance.toDouble() : 0.0;
+    final rawBalance = json['opening_balance'] ?? json['openingBalance'];
+    final openingBalance = rawBalance is num
+        ? rawBalance.toDouble()
+        : (double.tryParse(rawBalance?.toString() ?? '') ?? 0.0);
+
+    final rawActive = json['is_active'] ?? json['isActive'];
+    final rawStatus = json['status']?.toString().toLowerCase();
+    final isActive = rawActive is bool
+        ? rawActive
+        : (rawActive is num
+            ? rawActive != 0
+            : (rawStatus != null ? rawStatus == 'active' : true));
 
     return Contact(
-      id: (json['id'] as String?) ?? '',
+      id: (json['id'] ?? '').toString(),
       role: role,
-      firstName: (json['firstName'] as String?) ?? '',
-      lastName: (json['lastName'] as String?) ?? '',
-      displayName: (json['displayName'] as String?) ??
-          (json['name'] as String?) ??
-          '',
+      firstName: (json['first_name'] ?? json['firstName'] ?? '').toString(),
+      lastName: (json['last_name'] ?? json['lastName'] ?? '').toString(),
+      displayName: (json['display_name'] ??
+              json['displayName'] ??
+              json['name'] ??
+              '')
+          .toString(),
       openingBalance: openingBalance,
-      companyName: (json['companyName'] as String?) ?? '',
-      email: (json['email'] as String?) ?? '',
-      phone: (json['phone'] as String?) ?? '',
-      nic: (json['nic'] as String?) ?? '',
-      passportNo: (json['passportNo'] as String?) ?? '',
-      address: (json['address'] as String?) ?? '',
-      assignedLocation: json['assignedLocation'] as String?,
-      isActive: (json['isActive'] as bool?) ?? true,
+      companyName:
+          (json['company_name'] ?? json['companyName'] ?? '').toString(),
+      email: (json['email'] ?? '').toString(),
+      phone: (json['phone'] ?? '').toString(),
+      nic: (json['nic'] ?? '').toString(),
+      passportNo:
+          (json['passport_no'] ?? json['passportNo'] ?? '').toString(),
+      address: (json['address'] ?? '').toString(),
+      assignedLocation: (json['assigned_location'] ??
+              json['assignedLocation'] ??
+              json['city'])
+          ?.toString(),
+      isActive: isActive,
     );
   }
 }

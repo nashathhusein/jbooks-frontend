@@ -3,13 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../config/app_colors.dart';
 
 /// Supported visual variants for [AppButton].
-enum ButtonVariant {
-  primary,
-  secondary,
-  danger,
-  outline,
-  ghost,
-}
+enum ButtonVariant { primary, secondary, danger, outline, ghost }
 
 /// Reusable button component styled with [AppColors].
 class AppButton extends StatelessWidget {
@@ -30,30 +24,18 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = _styleForVariant(variant);
     final child = icon == null
-        ? Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-          )
+        ? Text(label, overflow: TextOverflow.ellipsis)
         : Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, size: 18),
               const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
             ],
           );
 
-    return TextButton(
-      onPressed: onPressed,
-      style: style,
-      child: child,
-    );
+    return TextButton(onPressed: onPressed, style: style, child: child);
   }
 
   ButtonStyle _styleForVariant(ButtonVariant variant) {
@@ -64,35 +46,35 @@ class AppButton extends StatelessWidget {
       Color hoverBackground,
     ) = switch (variant) {
       ButtonVariant.primary => (
-          AppColors.brandPrimary,
-          AppColors.white,
-          AppColors.brandPrimary,
-          AppColors.brandPrimaryHover,
-        ),
+        AppColors.brandPrimary,
+        AppColors.white,
+        AppColors.brandPrimary,
+        AppColors.brandPrimaryHover,
+      ),
       ButtonVariant.secondary => (
-          AppColors.white,
-          AppColors.slate700,
-          AppColors.slate200,
-          AppColors.slate50,
-        ),
+        AppColors.white,
+        AppColors.slate700,
+        AppColors.slate200,
+        AppColors.slate50,
+      ),
       ButtonVariant.danger => (
-          AppColors.danger,
-          AppColors.white,
-          AppColors.danger,
-          AppColors.dangerHover,
-        ),
+        AppColors.danger,
+        AppColors.white,
+        AppColors.danger,
+        AppColors.dangerHover,
+      ),
       ButtonVariant.outline => (
-          Colors.transparent,
-          AppColors.slate500,
-          AppColors.slate200,
-          AppColors.slate50,
-        ),
+        Colors.transparent,
+        AppColors.slate500,
+        AppColors.slate200,
+        AppColors.slate50,
+      ),
       ButtonVariant.ghost => (
-          Colors.transparent,
-          AppColors.slate400,
-          Colors.transparent,
-          AppColors.slate50,
-        ),
+        Colors.transparent,
+        AppColors.slate400,
+        Colors.transparent,
+        AppColors.slate50,
+      ),
     };
 
     return ButtonStyle(
@@ -107,9 +89,7 @@ class AppButton extends StatelessWidget {
       overlayColor: WidgetStatePropertyAll(
         hoverBackground.withValues(alpha: 0.12),
       ),
-      side: WidgetStatePropertyAll(
-        BorderSide(color: border, width: 1),
-      ),
+      side: WidgetStatePropertyAll(BorderSide(color: border, width: 1)),
       shape: WidgetStatePropertyAll(
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
       ),

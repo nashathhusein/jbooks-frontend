@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../components/components.dart';
 import '../config/app_colors.dart';
+import '../services/api_service.dart';
 import 'chart_of_accounts_screen.dart';
 
 /// Clean, responsive mobile Sign In screen for JBooks.
@@ -17,6 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -25,14 +27,46 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _signIn() {
+  Future<void> _signIn() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => const ChartOfAccountsScreen(),
-      ),
-    );
+    setState(() => _isLoading = true);
+
+    try {
+      final response = await ApiService.post('/auth/login', {
+        'email': _emailController.text.trim(),
+        'password': _passwordController.text,
+      });
+
+      final token =
+          response['token'] ??
+          response['access_token'] ??
+          response['data']?['token'] ??
+          response['data']?['access_token'];
+
+      if (token != null) {
+        ApiService.authToken = token.toString();
+      }
+
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const ChartOfAccountsScreen()),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: Colors.red.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -204,9 +238,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           // Full-width SIGN IN button
                           AppButton(
-                            label: 'SIGN IN',
+                            label: _isLoading ? 'SIGNING IN...' : 'SIGN IN',
                             variant: ButtonVariant.primary,
-                            onPressed: _signIn,
+                            onPressed: _isLoading ? null : _signIn,
                           ),
                         ],
                       ),
@@ -218,10 +252,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Text(
                     '© 2026 JBooks. All rights reserved.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.slate400,
-                    ),
+                    style: TextStyle(fontSize: 12, color: AppColors.slate400),
                   ),
                 ],
               ),

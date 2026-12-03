@@ -8,10 +8,7 @@ import '../services/account_service.dart';
 
 /// Modal bottom sheet form with a 2x2 grid layout for creating or editing an [Account].
 class AccountFormSheet extends StatefulWidget {
-  const AccountFormSheet({
-    super.key,
-    this.existingAccount,
-  });
+  const AccountFormSheet({super.key, this.existingAccount});
 
   final Account? existingAccount;
 
@@ -44,6 +41,8 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
 
   String? _selectedAccountType;
   String? _selectedDetailType;
+  bool _isSaving = false;
+  String? _errorMessage;
 
   bool get _isEditing => widget.existingAccount != null;
 
@@ -64,35 +63,57 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
 
     final service = AccountService.instance;
     final account = Account(
-      id: widget.existingAccount?.id ?? service.generateId(),
+      id: widget.existingAccount?.id ?? '',
       accountType: _selectedAccountType!,
       detailType: _selectedDetailType!,
       accountCode: _codeController.text.trim(),
       accountName: _nameController.text.trim(),
     );
 
-    if (_isEditing) {
-      service.updateAccount(account);
-    } else {
-      service.addAccount(account);
-    }
+    try {
+      final saved = _isEditing
+          ? await service.updateAccount(account)
+          : await service.addAccount(account);
 
-    Navigator.of(context).pop(account);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _isEditing
-              ? 'Updated ${account.accountCode} • ${account.accountName}'
-              : 'Added ${account.accountCode} • ${account.accountName}',
+      if (!mounted) return;
+      Navigator.of(context).pop(saved);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isEditing
+                ? 'Updated ${saved.accountCode} • ${saved.accountName}'
+                : 'Added ${saved.accountCode} • ${saved.accountName}',
+          ),
+          behavior: SnackBarBehavior.floating,
         ),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString().replaceFirst('Exception: ', '');
+      setState(() => _errorMessage = message);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   @override
@@ -102,7 +123,7 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
     final detailOptions = _selectedAccountType == null
         ? const <String>[]
         : (kDetailTypesByAccountType[_selectedAccountType!] ??
-            const <String>[]);
+              const <String>[]);
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -121,7 +142,28 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                   color: AppColors.slate800,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+              if (_errorMessage != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.danger.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppColors.danger.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    _errorMessage!,
+                    style: const TextStyle(
+                      color: AppColors.danger,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               // Row 1: Account Type* (Left) | Detail Type* (Right)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -257,9 +299,11 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                   Expanded(
                     flex: 2,
                     child: AppButton(
-                      label: _isEditing ? 'Save Changes' : 'Save Account',
+                      label: _isSaving
+                          ? 'Saving...'
+                          : (_isEditing ? 'Save Changes' : 'Save Account'),
                       variant: ButtonVariant.primary,
-                      onPressed: _submit,
+                      onPressed: _isSaving ? null : _submit,
                     ),
                   ),
                 ],

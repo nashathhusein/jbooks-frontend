@@ -248,6 +248,9 @@ class _ContactFormSheetState extends State<_ContactFormSheet> {
   String? _selectedLocation;
   static const List<String> _locations = [];
 
+  bool _isSaving = false;
+  String? _errorMessage;
+
   bool get _isEditing => widget.existingContact != null;
 
   @override
@@ -295,7 +298,13 @@ class _ContactFormSheetState extends State<_ContactFormSheet> {
   }
 
   Future<void> _submit() async {
+    if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
 
     final service = ContactService.instance;
     final balanceText = _openingBalanceController.text.trim();
@@ -304,7 +313,7 @@ class _ContactFormSheetState extends State<_ContactFormSheet> {
         : (double.tryParse(balanceText) ?? 0.0);
 
     final contact = Contact(
-      id: widget.existingContact?.id ?? service.generateId(widget.role),
+      id: widget.existingContact?.id ?? '',
       role: widget.role,
       firstName: _firstNameController.text.trim(),
       lastName: _lastNameController.text.trim(),
@@ -322,14 +331,31 @@ class _ContactFormSheetState extends State<_ContactFormSheet> {
       isActive: widget.existingContact?.isActive ?? true,
     );
 
-    if (_isEditing) {
-      await service.updateContact(contact);
-    } else {
-      await service.addContact(contact);
-    }
+    try {
+      if (_isEditing) {
+        await service.updateContact(contact);
+      } else {
+        await service.addContact(contact);
+      }
 
-    if (!mounted) return;
-    Navigator.of(context).pop();
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString().replaceFirst('Exception: ', '');
+      setState(() => _errorMessage = message);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
   }
 
   @override
@@ -365,7 +391,28 @@ class _ContactFormSheetState extends State<_ContactFormSheet> {
                       color: AppColors.slate800,
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
+                  if (_errorMessage != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.danger.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        _errorMessage!,
+                        style: const TextStyle(
+                          color: AppColors.danger,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
 
                   // 1. PRIMARY INFO
                   const _SectionHeader('PRIMARY INFO'),
@@ -537,9 +584,9 @@ class _ContactFormSheetState extends State<_ContactFormSheet> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: AppButton(
-                          label: saveLabel,
+                          label: _isSaving ? 'Saving...' : saveLabel,
                           variant: ButtonVariant.primary,
-                          onPressed: _submit,
+                          onPressed: _isSaving ? null : _submit,
                         ),
                       ),
                     ],

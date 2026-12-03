@@ -697,7 +697,8 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
                   color: AppColors.brandPrimary,
                 ),
                 title: const Text('Gallery'),
-                onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(ImageSource.gallery),
               ),
               ListTile(
                 leading: const Icon(
